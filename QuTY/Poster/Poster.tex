@@ -1,0 +1,288 @@
+\documentclass[12pt]{article}
+\usepackage[a2paper,landscape,left=1.5cm,right=1.5cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{multicol}
+
+\tcbuselibrary{skins,breakable}
+
+% Professional Color Palette
+\definecolor{navyheader}{RGB}{10, 25, 55}
+\definecolor{headeraccent}{RGB}{41, 128, 185}
+\definecolor{cardbg}{RGB}{249, 251, 254}
+\definecolor{codebg}{RGB}{23, 28, 38}
+\definecolor{transmoncol}{RGB}{31, 78, 121}
+\definecolor{ioncol}{RGB}{180, 110, 15}
+\definecolor{emittercol}{RGB}{39, 120, 80}
+\definecolor{qeccol}{RGB}{115, 45, 125}
+\definecolor{bordercol}{RGB}{205, 215, 230}
+\definecolor{softgreen}{RGB}{34, 153, 84}
+\definecolor{softred}{RGB}{192, 57, 43}
+\definecolor{goldaccent}{RGB}{212, 160, 23}
+
+\setlength{\columnsep}{1.2cm}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\tcbset{
+	posterbox/.style={
+		colback=cardbg,
+		colframe=#1,
+		arc=2.5mm,
+		boxrule=1.2pt,
+		titlerule=0.5pt,
+		fonttitle=\bfseries\normalsize,
+		left=8pt, right=8pt, top=6pt, bottom=6pt,
+		before skip=6pt, after skip=8pt,
+	}
+}
+
+\begin{document}
+	\pagestyle{empty}
+	
+	% ==============================================================================
+	% TOP BANNER
+	% ==============================================================================
+	\begin{tcolorbox}[
+		colback=navyheader,
+		colframe=navyheader,
+		arc=3mm,
+		width=\textwidth,
+		top=8pt, bottom=8pt, left=15pt, right=15pt
+		]
+		\begin{minipage}[c]{0.72\textwidth}
+			{\fontsize{26}{30}\selectfont \bfseries \color{white} QuTY: QUANTUM HARDWARE \& QEC CONSOLE}\\[3pt]
+			{\fontsize{13}{16}\selectfont \color{white!90} Multi-Platform Physics Simulation: Superconducting Transmons, Trapped Ions, Silicon Photonics \& Fault-Tolerant QEC}
+		\end{minipage}
+		\hfill
+		\begin{minipage}[c]{0.26\textwidth}
+			\raggedleft
+			{\fontsize{10}{13}\selectfont \color{white!90}
+				\textbf{Author:} A R Bathri Narayanan\\
+				\textbf{Engine:} Native Rust (\texttt{eframe} / \texttt{egui})\\
+				\textbf{Target:} Fedora 42 / Linux Desktop \& Wasm}
+		\end{minipage}
+	\end{tcolorbox}
+	
+	\vspace{0.3cm}
+	
+	% ==============================================================================
+	% 3-COLUMN CONTENT
+	% ==============================================================================
+	\begin{multicols}{3}
+		
+		% ------------------------------------------------------------------------------
+		% COLUMN 1: HARDWARE PLATFORMS & CIRCUIT COMPOSER
+		% ------------------------------------------------------------------------------
+		
+		\begin{tcolorbox}[posterbox=transmoncol, title=\textbf{1. Dual-Platform Hardware Physics: Transmons vs. Ions}]
+			QuTY features side-by-side simulation of the two dominant solid-state/atomic quantum architectures:
+			
+			\textbf{A. Superconducting Transmon Qubits}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Hamiltonian}: $\hat{H} = 4 E_C (\hat{n} - n_g)^2 - E_J \cos \hat{\phi}$
+				\item \textbf{Charge Insensitivity}: Operating in $E_J / E_C \gg 20$ exponentially quenches charge noise dispersion $\epsilon_m \propto \exp(-\sqrt{8 E_J / E_C})$.
+				\item \textbf{Key Observables}:
+				$f_{01} \approx \sqrt{8 E_J E_C} - E_C$, \quad $\alpha = f_{12} - f_{01} \approx -E_C$
+				\item \textbf{Decoherence}: $T_1$ dielectric relaxation and $T_2$ pure dephasing ($1/T_2 = 1/(2T_1) + 1/T_\phi$) under $1/f$ magnetic flux noise.
+				\item \textbf{Time Scales}: Fast gates ($t_{\text{1Q}} \approx 20\text{ ns}, t_{\text{2Q}} \approx 50\text{ ns}$), but finite coherence ($T_1 \approx 80\text{--}150\ \mu\text{s}$).
+			\end{itemize}
+			
+			\vspace{3pt}
+			\textbf{B. Trapped-Ion Architecture (IonQ Aria-1 \& Paul Traps)}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Atomic Species}: $^{171}\text{Yb}^+$ (12.64 GHz hyperfine clock qubit, $T_1 \sim 10^6\text{ s}$), $^{40}\text{Ca}^+$ (729 nm optical quadrupole, $T_1 = 1.16\text{ s}$), $^{133}\text{Ba}^+$.
+				\item \textbf{Motional Bus \& Secular Confinement}: Radial $\omega_{\text{rad}} \approx 3.1\text{ MHz}$, axial $\omega_{\text{ax}} \approx 0.35\text{ MHz}$.
+				\item \textbf{Motional Phonon Heating}: Electric field electrode noise heats shared vibrational mode at rate $\dot{\bar{n}}$ (quanta/s).
+				Motional gate error: $\epsilon_{\text{mot}} \approx \beta \cdot \dot{\bar{n}} t_{\text{2Q}}$.
+				\item \textbf{Entangling Gates}: M{\o}lmer-S{\o}rensen (MS) gate ($XX(\chi)$ interaction, $t_{\text{2Q}} \approx 100\text{--}250\ \mu\text{s}$).
+				\item \textbf{Native All-to-All Connectivity}: Coulomb crystal phonon bus enables direct entangling gates between any ion pair without planar SWAP routing!
+			\end{itemize}
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=transmoncol, title=\textbf{2. 1-Click Algorithm Presets \& Circuit Composer}]
+			The interactive circuit composer features an 11-gate palette ($H, X, Y, Z, R_x, R_y, R_z, CX, CZ, \text{SWAP}, M$) with two-way OpenQASM 2.0 synchronization and 1-click algorithm loading:
+			
+			\begin{center}
+				\small
+				\begin{tabular}{lll}
+					\toprule
+					\textbf{Algorithm Preset} & \textbf{Qubits / Steps} & \textbf{Quantum Target State} \\
+					\midrule
+					\textbf{3-Qubit GHZ} & 3Q / 5 steps & $|GHZ\rangle = \frac{1}{\sqrt{2}}(|000\rangle + |111\rangle)$ \\
+					\textbf{2-Qubit Bell $\Phi^+$} & 2Q / 4 steps & $|\Phi^+\rangle = \frac{1}{\sqrt{2}}(|00\rangle + |11\rangle)$ \\
+					\textbf{Grover's Search} & 2Q / 9 steps & Marked state $|11\rangle$ amplification \\
+					\textbf{Deutsch-Jozsa} & 2Q / 6 steps & Balanced oracle evaluation $f(x)=x$ \\
+					\textbf{Teleportation} & 3Q / 7 steps & Transmit $|+\rangle$ state Alice $\to$ Bob \\
+					\bottomrule
+				\end{tabular}
+			\end{center}
+			
+			\vspace{2pt}
+			\textbf{Grover 2-Qubit Sequence}: Equal superposition ($H^{\otimes 2}$) $\to$ Phase oracle ($CZ$) $\to$ Diffusion inversion ($H \to X \to CZ \to X \to H$) $\to$ Target $|11\rangle$ selected with $>98\%$ fidelity on ideal simulators.
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=transmoncol, title=\textbf{3. Visual Shot Histogram \& Hardware Noise}]
+			Monte Carlo simulation combines ideal unitary statevector evolution $|\psi\rangle = \sum c_i |i\rangle$ with physical error channels:
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Depolarizing Perturbation}: $\epsilon_{\text{decohere}} = (t_{\text{gate}} / T_1 + t_{\text{gate}} / T_2)$
+				\item \textbf{Detector Readout Confusion}: Asymmetric bit flipping on measurement: $P(0 \to 1) = P(1|0)$, $P(1 \to 0) = P(0|1)$.
+				\item \textbf{Dynamic Color-Coded Progress Bars}:
+				\begin{itemize}\setlength{\itemsep}{0pt}
+					\item \textbf{\color{softgreen}Emerald Green}: Target quantum peaks ($>40\%$ shot probability).
+					\item \textbf{\color{headeraccent}Dodger Blue}: Distributed superposition states ($15\%\text{--}40\%$).
+					\item \textbf{\color{gray}Slate Gray}: Incoherent hardware noise floor ($<15\%$).
+				\end{itemize}
+			\end{itemize}
+		\end{tcolorbox}
+		
+		% ------------------------------------------------------------------------------
+		% COLUMN 2: SILICON QUANTUM EMITTERS & NANOPHOTONICS
+		% ------------------------------------------------------------------------------
+		
+		\begin{tcolorbox}[posterbox=emittercol, title=\textbf{4. Silicon Color Center Defect Registry}]
+			Workspace 2 models optically addressable spin defects in silicon operating directly in fiber telecommunication bands (O-band \& C-band):
+			
+			\begin{center}
+				\small
+				\begin{tabular}{lcccc}
+					\toprule
+					\textbf{Defect Center} & \textbf{$\lambda_0$ (nm)} & \textbf{ZPL} & \textbf{Lifetime $T_1$} & \textbf{Spin $T_2$} \\
+					\midrule
+					\textbf{G-Center} ($\text{C}_s\text{-Si}_I\text{-C}_s$) & 1278.0 & 15\% & 8.5 ns & 5.0 $\mu$s \\
+					\textbf{T-Center} ($\text{C}_s\text{-C}_s\text{-H}$) & 1326.0 & 23\% & 940.0 ns & 410.0 $\mu$s \\
+					\textbf{$\text{C}_i$-Center} ($(\text{Si-C})_{\text{Si}}$) & 1280.0 & 8\% & 5.5 ns & 12.0 $\mu$s \\
+					\textbf{$\text{Al}_1$-Center} (Al-C complex) & 1300.0 & 35\% & 135.0 ns & 80.0 $\mu$s \\
+					\textbf{W-Center} ($\text{Si}_I\text{-Si}_I\text{-Si}_I$) & 1218.0 & 20\% & 25.0 ns & 2.0 $\mu$s \\
+					\textbf{$\text{Er}^{3+}$ Ion} ($^4I_{13/2} \to ^4I_{15/2}$) & 1536.0 & 85\% & 1.0 ms & 1.2 ms \\
+					\bottomrule
+				\end{tabular}
+			\end{center}
+			
+			\textbf{Advantages}: Direct compatibility with existing CMOS silicon photonics manufacturing and low-loss fiber optical networks.
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=emittercol, title=\textbf{5. Nanophotonic Purcell Cavities \& cQED}]
+			Coupling color centers to photonic crystal or micro-disk resonators enhances optical emission into guided modes:
+			
+			\begin{itemize}\setlength{\itemsep}{2pt}
+				\item \textbf{Purcell Factor}:
+				\begin{equation*}
+					F_P = \frac{3}{4\pi^2} \left( \frac{\lambda_0}{n_{\text{Si}}} \right)^3 \left( \frac{Q}{V_{\text{mode}}} \right)
+				\end{equation*}
+				where $n_{\text{Si}} \approx 3.48$, $Q$ is the cavity quality factor ($10^2\text{--}10^5$), and $V_{\text{mode}}$ is the mode volume in $(\lambda/n)^3$.
+				\item \textbf{Accelerated Radiative Lifetime}:
+				\begin{equation*}
+					T_{1,\text{eff}} = \frac{T_1}{1 + F_P \cdot \xi_{\text{ZPL}}}
+				\end{equation*}
+				Purcell enhancement drives $T_1$ from microseconds down to sub-nanosecond regimes, drastically boosting photon generation rates.
+			\end{itemize}
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=emittercol, title=\textbf{6. Vacuum Rabi Dynamics \& Two-Photon HOM}]
+			\textbf{A. Non-Hermitian cQED Dynamics}
+			\begin{equation*}
+				\hat{H}_{\text{eff}} = \left(\Delta - i\frac{\gamma}{2}\right)|e\rangle\langle e| - i\frac{\kappa}{2} \hat{a}^\dagger \hat{a} + g(\hat{a}^\dagger \sigma_- + \hat{a} \sigma_+)
+			\end{equation*}
+			Excited state population evolution:
+			\begin{equation*}
+				P_e(t) = \exp\left(-\frac{\kappa t}{4}\right) \cos^2(\Omega_{\text{Rabi}} t), \quad \Omega_{\text{Rabi}} = \sqrt{g^2 + (\Delta/2)^2}
+			\end{equation*}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Strong Coupling}: $g > \kappa/4 \implies$ coherent vacuum Rabi oscillations.
+				\item \textbf{Weak Coupling}: $g \le \kappa/4 \implies$ Purcell-enhanced exponential decay.
+			\end{itemize}
+			
+			\vspace{3pt}
+			\textbf{B. Single-Photon Indistinguishability \& Spin Coherence}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{HOM Visibility}: $V_{\text{HOM}} = \frac{T_2^*}{2 T_1} = \frac{1}{2(1 + \gamma_{\text{bath}})}$
+				\item \textbf{Hahn Echo Decay}: Refocusing $\pi$-pulse yields Gaussian coherence profile:
+				$S(t) = \exp\left[-(t / T_{2,\text{eff}})^2\right]$ with $T_{2,\text{eff}} = T_2 / (1 + \gamma_{\text{bath}} / 10)$.
+			\end{itemize}
+		\end{tcolorbox}
+		
+		% ------------------------------------------------------------------------------
+		% COLUMN 3: POSTPROCESSING, QEC & SYSTEM ARCHITECTURE
+		% ------------------------------------------------------------------------------
+		
+		\begin{tcolorbox}[posterbox=qeccol, title=\textbf{7. Detector Readout Confusion Mitigation}]
+			Measurement detectors experience asymmetric thermal excitation and relaxation errors: $\vec{P}_{\text{raw}} = M \vec{P}_{\text{true}}$.
+			
+			\textbf{Confusion Matrix Inversion (Unfolding)}:
+			\begin{equation*}
+				M = \begin{pmatrix} 1 - P(1|0) & P(0|1) \\ P(1|0) & 1 - P(0|1) \end{pmatrix}
+			\end{equation*}
+			\begin{equation*}
+				M^{-1} = \frac{1}{\det(M)} \begin{pmatrix} 1 - P(0|1) & -P(0|1) \\ -P(1|0) & 1 - P(1|0) \end{pmatrix}
+			\end{equation*}
+			Inverting $M$ unfolds the true quantum state probabilities $\vec{P}_{\text{mit}} = M^{-1} \vec{P}_{\text{raw}}$, followed by physical positive clipping ($P \ge 0$) and normalization $\sum P_i = 1$.
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=qeccol, title=\textbf{8. Zero-Noise Extrapolation (ZNE)}]
+			Software-level NISQ error mitigation requiring zero physical ancilla overhead:
+			\begin{enumerate}\setlength{\itemsep}{1pt}
+				\item \textbf{Noise Amplification}: Artificially scale noise $\lambda \in [1.0, 1.5, 2.0, 3.0]$ via pulse stretching or identity insertion $U \to U (U^\dagger U)^n$.
+				\item \textbf{Expectation Sampling}: Measure expectation value $\langle \mathcal{O} \rangle(\lambda_i)$ at each level.
+				\item \textbf{Extrapolation}: Linear regression extracts the zero-noise intercept $\langle \mathcal{O} \rangle(\lambda \to 0)$, recovering the error-free quantum observable.
+			\end{enumerate}
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=qeccol, title=\textbf{9. Stabilizer QEC \& $[[4,2,2]]$ Error Detection}]
+			\textbf{A. 3-Qubit Bit-Flip Repetition Code ($[[3,1,1]]$)}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item Stabilizers: $S_1 = Z_1 Z_2 I$, $S_2 = I Z_2 Z_3$.
+				\item Syndrome Decoding: $s_1 = b_0 \oplus b_1, s_2 = b_1 \oplus b_2$.
+				\item Active Correction: Lookups map syndromes `10' \(\to X_0\), `11' $\to X_1$, `01' \(\to X_2\).
+			\end{itemize}
+			
+			\vspace{3pt}
+			\textbf{B. \([[4,2,2]]\) Error-Detecting Code (arXiv:2412.04791v2)}
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Overview}: Smallest error-detecting code, encoding \(k=2\) logical qubits into \(n=4\) physical qubits with distance \(d=2\) and \textbf{zero ancillae}.
+				\item \textbf{Stabilizer Generators}: \(S_1 = X^{\otimes 4}, \quad S_2 = Z^{\otimes 4}\).
+				\item \textbf{Codewords}:
+				\begin{equation*}
+					|00\rangle_L = \frac{1}{\sqrt{2}}(|0000\rangle + |1111\rangle), \quad |01\rangle_L = \frac{1}{\sqrt{2}}(|1100\rangle + |0011\rangle)
+				\end{equation*}
+				\begin{equation*}
+					|10\rangle_L = \frac{1}{\sqrt{2}}(|1010\rangle + |0101\rangle), \quad |11\rangle_L = \frac{1}{\sqrt{2}}(|0110\rangle + |1001\rangle)
+				\end{equation*}
+				\item \textbf{Parity Check}: \(\text{Parity} = (b_0 + b_1 + b_2 + b_3) \pmod 2\).
+				\item \textbf{Post-Selection Noise Suppression}: Discarding odd parity violations achieves an average \textbf{\(\sim 90\%\) reduction in circuit noise} with \(>95\%\) shot retention, as benchmarked on IonQ Aria-1 hardware!
+			\end{itemize}
+		\end{tcolorbox}
+		
+		\begin{tcolorbox}[posterbox=navyheader, title=\textbf{10. System Architecture \& Deployment}]
+			\small
+			\begin{itemize}\setlength{\itemsep}{1pt}
+				\item \textbf{Memory \& Aliasing Safety}: Immediate-mode UI cell cloning (\texttt{let cell = self.grid[q][s].clone();}) enables concurrent cell editing without Rust borrow conflicts.
+				\item \textbf{Native Performance}: Written in pure Rust (\texttt{eframe} 0.27 / \texttt{egui}), compiling to a single native binary rendering at 60 FPS on Fedora 42.
+				\item \textbf{Desktop Deployment}: Automated installer script builds release binary, registers FreeDesktop launcher, and updates icon caches in \texttt{\textasciitilde{}/.local/share/}.
+			\end{itemize}
+		\end{tcolorbox}
+		
+	\end{multicols}
+	
+	% ==============================================================================
+	% BOTTOM FOOTER BAR
+	% ==============================================================================
+	\vspace{-0.2cm}
+	%\begin{tcolorbox}[
+	%	colback=codebg,
+%		colframe=navyheader,
+%		arc=2mm,
+%		width=\textwidth,
+%		top=4pt, bottom=4pt, left=10pt, right=10pt
+%		]
+%		\footnotesize \color{white!95}
+%		\textbf{QuTY System Pipeline:}
+%		\textbf{[Input]} OpenQASM 2.0 / Preset Algorithm Grid \(\longrightarrow\)
+%		\textbf{[Hardware Simulation]} Transmon (\(E_J, E_C, T_1, T_2\)) or Trapped Ion (\(^{171}\text{Yb}^+, \dot{\bar{n}}, \text{MS Gate}\)) \(\longrightarrow\)
+%		\textbf{[Optics]} Silicon Emitter cQED Purcell Factor (\(F_P\)) \& Rabi Dynamics \(\longrightarrow\)
+%		\textbf{[Mitigation \& QEC]} Readout Unfolding (\(M^{-1}\)), ZNE (\(\lambda \to 0\)), \& \([[4,2,2]]\) Parity Post-Selection (\(\sim 90\%\) Noise Reduction).
+%	\end{tcolorbox}
+	
+\end{document}

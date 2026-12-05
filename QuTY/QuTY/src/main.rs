@@ -1,28 +1,26 @@
-mod physical_specs;
-mod channels;
-mod density_matrix;
-mod qasm;
-mod circuit_grid;
-mod emitters;
-mod postprocessing;
-mod app;
+#![warn(clippy::all, rust_2018_idioms)]
 
-use app::TransmonApp;
-use eframe::egui;
+#[cfg(not(target_arch = "wasm32"))]
+use quty_lib::TransmonApp;
 
+// Desktop entry point
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result<()> {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 760.0])
             .with_min_inner_size([740.0, 480.0])
-            .with_title("Qty - Quantum Transmon & Yield Console"),
+            .with_title("QuTY - Quantum Hardware & QEC Console"),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Qty - Quantum Transmon & Yield Console",
+        "QuTY",
         native_options,
         Box::new(|_cc| Box::new(TransmonApp::default())),
     )
 }
 
+// WebAssembly fallback
+#[cfg(target_arch = "wasm32")]
+fn main() {}

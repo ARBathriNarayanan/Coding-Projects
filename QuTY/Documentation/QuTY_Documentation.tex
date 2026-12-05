@@ -1,0 +1,303 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,urlcolor=blue!50!black,linkcolor=black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\renewcommand{\arraystretch}{1.15}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{\small\thepage}
+
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle #1|}
+
+\begin{document}
+
+\begin{center}
+	{\LARGE\bfseries QuTY: Quantum Hardware Console}\\[6pt]
+	{\large System Architecture, Device Physics, and Error Mitigation}\\[14pt]
+	A R Bathri Narayanan\\[2pt]
+	{\small October 2026}
+\end{center}
+
+\vspace{4pt}
+\begin{abstract}
+	\noindent QuTY is an open-source quantum hardware console and noise simulator written in Rust with the immediate-mode \texttt{egui} framework. Rather than treating circuits as ideal unitary matrices, it models the physical devices underneath: superconducting transmons, trapped-ion Coulomb crystals (IonQ Aria-1), and telecom-band color centers in silicon. The software provides a library of canonical algorithms, Monte Carlo shot sampling with decoherence and asymmetric readout error, cavity quantum electrodynamics (cQED) with Purcell enhancement, and a postprocessing stage with detector-matrix unfolding, zero-noise extrapolation (ZNE), and $[[4,2,2]]$ parity post-selection. This document describes the underlying models, parameters, noise channels, and software structure.
+\end{abstract}
+
+%------------------------------------------------------------------
+\section{Overview}
+
+QuTY connects high-level quantum algorithms to the device physics that limits them. The application is divided into three workspaces.
+
+\begin{enumerate}
+	\item \textbf{Hardware and circuits.} An interactive circuit grid with an 11-gate palette, two-way OpenQASM 2.0 translation, a set of preset algorithms, and Monte Carlo shot sampling with live histograms. Circuits can be run against transmon or trapped-ion noise models.
+	\item \textbf{Silicon quantum emitters.} Telecom-band single-photon sources and spin memories in silicon: a catalog of six color centers, Purcell enhancement in nanophotonic cavities, non-Hermitian vacuum Rabi dynamics, Hong--Ou--Mandel (HOM) interference, and Hahn-echo coherence decay.
+	\item \textbf{Postprocessing and error correction.} Confusion-matrix inversion ($M^{-1}$), linear ZNE, a 3-qubit bit-flip code with syndrome recovery, and the $[[4,2,2]]$ error-detecting code with parity post-selection.
+\end{enumerate}
+
+%------------------------------------------------------------------
+\section{Hardware and Circuit Simulation}
+
+\subsection{Superconducting transmons}
+
+A transmon is a weakly anharmonic artificial atom: a Josephson junction shunted by a large capacitance, which suppresses sensitivity to charge noise. The Cooper-pair-box Hamiltonian in the charge basis is
+\begin{equation}
+	\hat{H} = 4E_C(\hat{n}-n_g)^2 - E_J\cos\hat{\phi},
+\end{equation}
+where $E_J = I_c\Phi_0/2\pi$ is the Josephson energy ($I_c$ the critical current, $\Phi_0 = h/2e$ the flux quantum), $E_C = e^2/2C_\Sigma$ is the charging energy ($C_\Sigma$ the total capacitance), $\hat{n}$ is the Cooper-pair number operator, and $\hat{\phi}$ is the gauge-invariant phase.
+
+\paragraph{Charge dispersion.} For $E_J/E_C \gg 1$ the device behaves as a Duffing oscillator. The charge dispersion of level $m$, $\epsilon_m = E_m(n_g = \tfrac12) - E_m(n_g = 0)$, falls off exponentially in $\sqrt{8E_J/E_C}$:
+\begin{equation}
+	\epsilon_m \simeq (-1)^m E_C\,\frac{2^{4m+5}}{m!}\sqrt{\frac{2}{\pi}}\left(\frac{E_J}{2E_C}\right)^{\frac{m}{2}+\frac{3}{4}} \exp\!\left(-\sqrt{\frac{8E_J}{E_C}}\right).
+\end{equation}
+The interface flags a charge-noise advisory whenever $E_J/E_C < 20$.
+
+\paragraph{Frequency and anharmonicity.} In the Duffing approximation,
+\begin{equation}
+	f_{01} \approx \sqrt{8E_JE_C} - E_C, \qquad \alpha = f_{12}-f_{01} \approx -E_C.
+\end{equation}
+Typical parameters are $E_J \in [15,35]$~GHz and $E_C \in [0.20,0.35]$~GHz, giving $f_{01}$ of roughly 4.5--6.5~GHz and $\alpha \approx -280$~MHz.
+
+\paragraph{Decoherence.} Energy relaxation is described by $T_1$ (dielectric loss, quasiparticle tunneling) and dephasing by $T_2$, with
+\begin{equation}
+	\frac{1}{T_2} = \frac{1}{2T_1} + \frac{1}{T_\phi},
+\end{equation}
+where $T_\phi$ captures pure dephasing from $1/f$ flux noise with spectral density $S_\Phi(f) = A_\Phi/f$. Gate times are about $t_{1Q} \approx 20$~ns and $t_{2Q} \approx 50$~ns, with $T_1, T_2 \in [50,150]~\mu$s.
+
+\subsection{Trapped ions (IonQ Aria-1)}
+
+Trapped-ion qubits are stored in hyperfine or optical levels of atomic ions held in a radio-frequency Paul trap.
+
+\paragraph{Species.} Three species are modeled:
+\begin{itemize}
+	\item $^{171}$Yb$^+$: hyperfine clock transition $\ket{F=0,m_F=0} \leftrightarrow \ket{F=1,m_F=0}$ at 12.6428~GHz. It is first-order insensitive to magnetic field, giving $T_1 \sim 10^6$~s and $T_2 > 1$~s.
+	\item $^{40}$Ca$^+$: optical quadrupole transition $4S_{1/2} \leftrightarrow 3D_{5/2}$ at 729~nm, with $T_1 = 1.16$~s and $T_2 \approx 0.25$~s.
+	\item $^{133}$Ba$^+$: visible-wavelength optical and hyperfine qubit with $T_1 \approx 80$~s.
+\end{itemize}
+
+\paragraph{Coulomb crystal and connectivity.} Ions arrange themselves along the trap axis under mutual Coulomb repulsion. The collective vibrational modes (axial center-of-mass $\omega_{\mathrm{ax}} \approx 0.2$--$0.8$~MHz, radial $\omega_{\mathrm{rad}} \approx 2$--$4$~MHz) serve as a shared bus. Because every ion couples to the same modes, two-qubit gates can act on any pair without SWAP routing.
+
+\paragraph{M{\o}lmer--S{\o}rensen interaction.} Bichromatic laser fields near the motional sidebands generate an effective $XX$ coupling,
+\begin{equation}
+	U_{\mathrm{MS}}(\chi) = \exp\!\left(-i\,\frac{\chi}{2}\,X\otimes X\right),
+\end{equation}
+and $\chi = \pi/2$ gives a maximally entangling gate. Gate times are $t_{2Q} \approx 100$--$600~\mu$s.
+
+\paragraph{Noise sources.} Three mechanisms are included:
+\begin{enumerate}
+	\item \emph{Motional heating.} Electric-field noise on the electrodes heats the motional mode at a rate $\dot{\bar n}$ (quanta/s). The excitation accumulated during a gate is $\Delta\bar n = \dot{\bar n}\,t_{2Q}$, contributing an infidelity $\epsilon_{\mathrm{mot}} \approx \beta\,\Delta\bar n$.
+	\item \emph{Off-resonant Raman scattering.} Gate beams scatter photons spontaneously with probability $\epsilon_{\mathrm{scatter}} \propto (n_{1Q} + 2n_{2Q})P_{\mathrm{Raman}}$.
+	\item \emph{Slow magnetic dephasing.} A circuit of total duration $t_{\mathrm{total}}$ accumulates $\epsilon_{\mathrm{dephase}} = t_{\mathrm{total}}/T_2$.
+\end{enumerate}
+
+\subsection{Circuit grid and algorithm presets}
+
+The grid holds up to 8 qubits over any number of time steps. The gate palette is $H$, $X$, $Y$, $Z$, $R_x(\theta)$, $R_y(\theta)$, $R_z(\theta)$, CX, CZ, SWAP, and Measure. Five presets can be loaded in one click:
+\begin{itemize}
+	\item \textbf{3-qubit GHZ.} $H(q_0) \to \mathrm{CX}(q_0,q_1) \to \mathrm{CX}(q_1,q_2)$, giving $\ket{\mathrm{GHZ}} = (\ket{000}+\ket{111})/\sqrt2$.
+	\item \textbf{2-qubit Bell state.} $H(q_0) \to \mathrm{CX}(q_0,q_1)$, giving $\ket{\Phi^+} = (\ket{00}+\ket{11})/\sqrt2$.
+	\item \textbf{2-qubit Grover search.} Prepare $\ket{+}^{\otimes 2}$, apply a phase oracle $\mathrm{CZ}(q_0,q_1)$ marking $\ket{11}$, then the diffusion operator $H^{\otimes 2} X^{\otimes 2}\,\mathrm{CZ}\,X^{\otimes 2} H^{\otimes 2}$. In the ideal case the marked state is found with probability 1.
+	\item \textbf{Deutsch--Jozsa (balanced oracle).} The balanced function $f(x)=x$ is implemented as $\mathrm{CX}(q_0,q_1)$ with the ancilla in $\ket{-}$, and a single query identifies it as balanced.
+	\item \textbf{Teleportation.} A Bell pair is shared between Alice and Bob, a Bell-basis measurement is made on the sender's side, and the transfer of the state is checked.
+\end{itemize}
+
+\subsection{Monte Carlo sampling and readout error}
+
+For $N_{\mathrm{shots}}$ shots, the statevector $\ket{\psi} = \sum_i c_i\ket{i}$ gives ideal probabilities $P_i = |c_i|^2$. A platform-specific depolarizing rate $\epsilon_{\mathrm{error}}$ then spreads some shots across the Hilbert space.
+
+Each sampled bit $b_q \in \{0,1\}$ is subject to asymmetric detector errors:
+\begin{align*}
+	P(\text{flip}\mid b_q=0) &= P(1\mid 0) && \text{(thermal false positive)},\\
+	P(\text{flip}\mid b_q=1) &= P(0\mid 1) && \text{(relaxation during integration)}.
+\end{align*}
+Histogram bars are grouped by probability: primary signal ($>40\%$), superposition states (15--40\%), and noise floor ($<15\%$).
+
+%------------------------------------------------------------------
+\section{Silicon Quantum Emitters and cQED}
+
+Silicon photonics integrates waveguides, cavities, and single-photon emitters on one platform, in the standard telecommunication bands.
+
+\subsection{Color center registry}
+
+Table~\ref{tab:centers} lists the six defects included in the model.
+
+\begin{table}[h]
+	\centering
+	\small
+	\begin{tabular}{@{}llccrr@{}}
+		\toprule
+		Center & Structure & $\lambda_0$ (nm) & ZPL & $T_1$ & Spin $T_2$ \\
+		\midrule
+		G & $\mathrm{C}_s$--$\mathrm{Si}_I$--$\mathrm{C}_s$ complex & 1278 & 15\% & 8.5 ns & 5.0 $\mu$s \\
+		T & $\mathrm{C}_s$--$\mathrm{C}_s$--H complex & 1326 & 23\% & 940 ns & 410 $\mu$s \\
+		$\mathrm{C}_i$ & split (Si--C)$_{\mathrm{Si}}$ & 1452 & 8\% & 5.5 ns & 12 $\mu$s \\
+		$\mathrm{Al}_1$ & Al--C complex & 1300 & 35\% & 135 ns & 80 $\mu$s \\
+		W & tri-interstitial $\mathrm{Si}_I$ & 1218 & 20\% & 25 ns & 2.0 $\mu$s \\
+		$\mathrm{Er}^{3+}$ & erbium intra-4$f$ & 1536 & 85\% & 1.0 ms & 1.2 ms \\
+		\bottomrule
+	\end{tabular}
+	\caption{Parameters of the color-center emitters in crystalline silicon.}
+	\label{tab:centers}
+\end{table}
+
+\subsection{Purcell enhancement}
+
+Coupling an emitter to a photonic-crystal or micro-pillar cavity speeds up spontaneous emission. The Purcell factor is
+\begin{equation}
+	F_P = \frac{3}{4\pi^2}\left(\frac{\lambda_0}{n_{\mathrm{Si}}}\right)^{3}\frac{Q}{V},
+\end{equation}
+with $n_{\mathrm{Si}} \approx 3.48$, quality factor $Q$, and mode volume $V$. Expressing $V$ in units of $(\lambda_0/n_{\mathrm{Si}})^3$ reduces this to $F_P = 3Q/(4\pi^2 V)$. The effective lifetime is
+\begin{equation}
+	T_{1,\mathrm{eff}} = \frac{T_1}{1 + F_P\,\xi_{\mathrm{ZPL}}},
+\end{equation}
+where $\xi_{\mathrm{ZPL}}$ is the zero-phonon-line fraction. For the G center, $F_P \gtrsim 50$ brings $T_1$ from 8.5~ns below 1~ns.
+
+\subsection{Vacuum Rabi dynamics}
+
+The coupled emitter--cavity system is described by the non-Hermitian Hamiltonian
+\begin{equation}
+	\hat{H}_{\mathrm{eff}} = \left(\Delta - i\frac{\gamma}{2}\right)\ket{e}\bra{e} - i\frac{\kappa}{2}\hat{a}^\dagger\hat{a} + g\left(\hat{a}^\dagger\sigma_- + \hat{a}\sigma_+\right),
+\end{equation}
+where $\Delta = \omega_e - \omega_c$ is the detuning, $g$ the coupling strength, $\kappa = \omega_c/Q$ the cavity decay rate, and $\gamma = 1/T_2$ the emitter dephasing rate. The excited-state population is
+\begin{equation}
+	P_e(t) = \exp\!\left(-\frac{\kappa t}{4}\right)\cos^2(\Omega_{\mathrm{Rabi}}\,t), \qquad \Omega_{\mathrm{Rabi}} = \sqrt{g^2 + (\Delta/2)^2}.
+\end{equation}
+For $g > \kappa/4$ the system is strongly coupled and shows vacuum Rabi oscillations; for $g \le \kappa/4$ the decay is monotonic and Purcell-enhanced.
+
+\subsection{Two-photon interference and spin echo}
+
+Single-photon indistinguishability is measured by the HOM visibility,
+\begin{equation}
+	V_{\mathrm{HOM}} = \frac{T_2^*}{2T_1} = \frac{1}{2(1+\gamma_{\mathrm{bath}})}.
+\end{equation}
+A refocusing $\pi$ pulse removes slow bath fluctuations from the electron spin and produces a Gaussian Hahn-echo envelope,
+\begin{equation}
+	S(t) = \exp\!\left[-\left(\frac{t}{T_{2,\mathrm{eff}}}\right)^{2}\right], \qquad T_{2,\mathrm{eff}} = \frac{T_2}{1+\gamma_{\mathrm{bath}}/10}.
+\end{equation}
+
+%------------------------------------------------------------------
+\section{Postprocessing and Error Correction}
+
+\subsection{Confusion-matrix inversion}
+
+Asymmetric readout errors map the true probability vector $\vec P_{\mathrm{true}}$ to the observed one, $\vec P_{\mathrm{raw}} = M\vec P_{\mathrm{true}}$, with
+\begin{equation}
+	M = \begin{pmatrix} 1-P(1\mid0) & P(0\mid1)\\ P(1\mid0) & 1-P(0\mid1)\end{pmatrix},
+	\qquad \det M = 1 - P(1\mid0) - P(0\mid1).
+\end{equation}
+The mitigated distribution is
+\begin{equation}
+	\vec P_{\mathrm{mit}} = M^{-1}\vec P_{\mathrm{raw}}, \qquad
+	M^{-1} = \frac{1}{\det M}\begin{pmatrix} 1-P(0\mid1) & -P(0\mid1)\\ -P(1\mid0) & 1-P(1\mid0)\end{pmatrix}.
+\end{equation}
+Negative entries are clipped to zero and the vector is renormalized so that $\sum_i P_i = 1$.
+
+\subsection{Zero-noise extrapolation}
+
+ZNE reduces expectation-value error without extra qubits:
+\begin{enumerate}
+	\item Noise is scaled by factors $\lambda \in \{1.0, 1.5, 2.0, 3.0\}$ using pulse stretching.
+	\item The expectation value $\langle O\rangle(\lambda_i) = y_i$ is measured at each scale factor.
+	\item A linear fit gives the zero-noise value,
+	\begin{equation}
+		m = \frac{N\sum\lambda_iy_i - \sum\lambda_i\sum y_i}{N\sum\lambda_i^2 - \left(\sum\lambda_i\right)^2}, \qquad
+		\langle O\rangle_{\lambda=0} = \frac{\sum y_i - m\sum\lambda_i}{N}.
+	\end{equation}
+\end{enumerate}
+
+\subsection{Stabilizer codes}
+
+\paragraph{Three-qubit repetition code $[[3,1,1]]$.} The logical states are $\ket{0}_L = \ket{000}$ and $\ket{1}_L = \ket{111}$. The checks $S_1 = Z_1Z_2I$ and $S_2 = IZ_2Z_3$ give syndrome bits $s_1 = b_0\oplus b_1$ and $s_2 = b_1\oplus b_2$. Non-zero syndromes select a Pauli-$X$ correction: $10 \to X_0$, $11 \to X_1$, $01 \to X_2$.
+
+\paragraph{The $[[4,2,2]]$ code.} This is the smallest quantum error-detecting code. It encodes $k=2$ logical qubits in $n=4$ physical qubits with distance $d=2$ and needs no ancilla qubits \cite{422}. Its stabilizers are $S_1 = X^{\otimes4}$ and $S_2 = Z^{\otimes4}$, and the codewords are
+\begin{align*}
+	\ket{00}_L &= \tfrac{1}{\sqrt2}(\ket{0000}+\ket{1111}), & \ket{01}_L &= \tfrac{1}{\sqrt2}(\ket{1100}+\ket{0011}),\\
+	\ket{10}_L &= \tfrac{1}{\sqrt2}(\ket{1010}+\ket{0101}), & \ket{11}_L &= \tfrac{1}{\sqrt2}(\ket{0110}+\ket{1001}).
+\end{align*}
+Any single-qubit Pauli error changes the total parity,
+\begin{equation}
+	\text{Parity} = (b_0+b_1+b_2+b_3) \bmod 2,
+\end{equation}
+so discarding odd-parity shots removes corrupted runs. On IonQ Aria-1 hardware this gave an average noise reduction of $88.7 \pm 4.6\%$ (about 90\%) while keeping roughly 95\% of shots \cite{422}.
+
+%------------------------------------------------------------------
+\section{Software Architecture}
+
+\subsection{Source layout}
+
+The Rust crate is organized as follows.
+\begin{itemize}
+	\item \texttt{src/main.rs}: native \texttt{eframe} entry point and window setup.
+	\item \texttt{src/app.rs}: layout, event handling, and workspace routing.
+	\item \texttt{src/physical\_specs.rs}: transmon, trapped-ion, and defect data structures.
+	\item \texttt{src/circuit\_grid.rs}: gate array, presets, and QASM translation.
+	\item \texttt{src/qasm.rs}: unitary simulator, instruction parser, and shot engines.
+	\item \texttt{src/postprocessing.rs}: readout inversion, ZNE, and stabilizer decoders.
+	\item \texttt{src/emitters/}: silicon defect models, cavity solvers, and coherence models.
+\end{itemize}
+
+\subsection{Borrow-checker safety in the UI loop}
+
+In an immediate-mode GUI, reading cells of \texttt{self.grid} while calling methods that mutate \texttt{self} can cause aliasing errors under Rust's borrow rules. QuTY avoids this by cloning each cell before it is used:
+
+\begin{quote}
+\small
+\begin{verbatim}
+for q in 0..self.grid.num_qubits {
+    for s in 0..self.grid.num_steps {
+        let cell = self.grid[q][s].clone(); // decouples the read borrow
+        if ui.add(egui::Button::new(text).fill(fill)).clicked() {
+            self.selected_preset = None;
+            self.grid[q][s].gate = Some(new_gate);
+            grid_changed = true;
+        }
+    }
+}
+\end{verbatim}
+\end{quote}
+
+%------------------------------------------------------------------
+\section{Reference Parameters}
+
+Table~\ref{tab:params} compares the two hardware platforms.
+
+\begin{table}[h]
+	\centering
+	\small
+	\begin{tabularx}{\textwidth}{@{}lcc>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+		\toprule
+		Quantity & Symbol & Units & Transmon & Trapped ion (Aria-1) \\
+		\midrule
+		Josephson energy & $E_J$ & GHz & 15--35 & --- \\
+		Charging energy & $E_C$ & GHz & 0.20--0.35 & --- \\
+		Energy ratio & $E_J/E_C$ & --- & 40--80 & --- \\
+		Qubit frequency & $f_{01}$ & GHz & 4.0--6.5 & 12.64 ($^{171}$Yb$^+$) \\
+		Anharmonicity & $\alpha$ & GHz & $-0.25$ to $-0.35$ & multi-level \\
+		Relaxation time & $T_1$ & --- & 80--150 $\mu$s & $10^3$--$10^6$ s \\
+		Dephasing time & $T_2$ & --- & 50--120 $\mu$s & 1--10 s \\
+		1-qubit gate time & $t_{1Q}$ & $\mu$s & 0.020 & 10--135 \\
+		2-qubit gate time & $t_{2Q}$ & $\mu$s & 0.050 & 100--600 \\
+		Motional heating rate & $\dot{\bar n}$ & quanta/s & --- & 1--50 \\
+		Readout false positive & $P(1\mid0)$ & --- & 0.010--0.025 & 0.003--0.006 \\
+		Readout decay & $P(0\mid1)$ & --- & 0.015--0.035 & 0.005--0.008 \\
+		\bottomrule
+	\end{tabularx}
+	\caption{Parameter ranges for superconducting transmon and trapped-ion hardware.}
+	\label{tab:params}
+\end{table}
+
+\end{document}
